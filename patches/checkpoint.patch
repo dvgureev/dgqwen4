@@ -1,6 +1,13 @@
 --- a/vllm/model_executor/layers/mamba/checkpoint.py
 +++ b/vllm/model_executor/layers/mamba/checkpoint.py
-@@ -137,6 +137,8 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to reuse shared prefix checkpoints during prefill.
+
+ from dataclasses import dataclass, replace
+
+@@ -137,6 +138,8 @@
              cache_hit_alignment_tokens=cache_hit_alignment_tokens,
              num_hash_lookahead_tokens=self.vllm_config.num_hash_lookahead_tokens,
          )

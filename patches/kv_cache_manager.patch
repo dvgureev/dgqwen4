@@ -1,6 +1,13 @@
 --- a/vllm/v1/core/kv_cache_manager.py
 +++ b/vllm/v1/core/kv_cache_manager.py
-@@ -373,6 +373,10 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to preserve reusable prefix state across turns.
+
+ import itertools
+ from collections.abc import Callable, Sequence
+@@ -373,6 +374,10 @@
              num_new_computed_tokens + num_uncached if num_uncached else 0
          )
 
@@ -11,7 +18,7 @@
          blocks = self.create_kv_cache_blocks(computed_blocks)
          return blocks, num_new_computed_tokens, shared_prefix_boundary
 
-@@ -439,6 +443,7 @@
+@@ -439,6 +444,7 @@
          reserved_blocks: int = 0,
          has_scheduled_reqs: bool = True,
          skip_zeroing_group_ids: tuple[int, ...] = (),
@@ -19,7 +26,7 @@
      ) -> KVCacheBlocks | None:
          """Add slots for a request with new tokens to append.
 
-@@ -633,6 +638,8 @@
+@@ -633,6 +639,8 @@
 
          # Keep `reserved_blocks` free for other in-flight sequences, and an
          # additional watermark of headroom for waiting/preempted admissions.
@@ -28,7 +35,7 @@
          available_blocks = self.block_pool.get_num_free_blocks() - reserved_blocks
          required_blocks = num_blocks_to_allocate + watermark_blocks
          deficit = required_blocks - available_blocks
-@@ -686,6 +693,9 @@
+@@ -686,6 +694,9 @@
              total_computed_tokens + num_new_tokens,
              request.num_tokens,
          )
@@ -38,7 +45,7 @@
          self.coordinator.cache_blocks(request, num_tokens_to_cache)
 
          return self.create_kv_cache_blocks(new_blocks)
-@@ -699,6 +709,10 @@
+@@ -699,6 +710,10 @@
              request: The request to free the blocks.
 
          """
@@ -49,7 +56,7 @@
          self.coordinator.free(request)
 
      def remove_skipped_blocks(
-@@ -733,6 +747,10 @@
+@@ -733,6 +748,10 @@
              The request's blocks in allocation order.
 
          """

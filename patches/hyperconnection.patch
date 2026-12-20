@@ -1,6 +1,13 @@
 --- a/vllm/models/qwen4_exp/nvidia/hyperconnection.py
 +++ b/vllm/models/qwen4_exp/nvidia/hyperconnection.py
-@@ -162,6 +162,9 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to optimize small hyperconnection operations on SM89.
+ """HyperConnection (Gated Residual) utilities — NVIDIA model variant.
+
+ Implements the HyperConnection residual scheme proposed in
+@@ -162,6 +163,9 @@
          self._sm100_down_min_m = SM100_DOWN_MIN_M.get(
              (self.hidden_size, self.hc_lowrank), 9
          )
@@ -10,7 +17,7 @@
          if self._use_hc_up_gate_mix_small_m and (
              current_platform.is_device_capability_family(100)
              or current_platform.is_device_capability(90)
-@@ -206,6 +209,16 @@
+@@ -206,6 +210,16 @@
                  self.hc_lowrank,
                  self.hc_count,
              )
@@ -27,7 +34,7 @@
          down_and_injection = self.input_mix_weight_down_block_inject(xn)
          split_sizes = [self.hc_lowrank, self.hc_count, self.pad_size]
          lowrank, injection, _ = down_and_injection.split(split_sizes, dim=-1)
-@@ -219,6 +232,18 @@
+@@ -219,6 +233,18 @@
          lora = not isinstance(self.input_mix_weight_up, ReplicatedLinear)
          sm100 = current_platform.is_device_capability_family(100)
          sm90 = current_platform.is_device_capability(90)

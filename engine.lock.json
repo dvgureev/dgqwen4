@@ -4,62 +4,62 @@
     "vllm/distributed/device_communicators/cuda_communicator.py": {
       "patch": "cuda_communicator.patch",
       "before": "f6e3f9c0fa2c4d63179feb8f6e5a606fd77306d7080dbe986cc23f8daffb46a2",
-      "after": "af9f895ef542a55d046614d3ee68b6bdc0a21febd124a075906b6ca9beb85757"
+      "after": "036e4490ca9f8434e10522abe04d74dee57bf753a4b457daae147951584fa73d"
     },
     "vllm/model_executor/layers/fused_moe/fused_moe.py": {
       "patch": "fused_moe.patch",
       "before": "42823bace6b83907529adbe6380ac332862e188a4281565f93b8e6057cdd6d5b",
-      "after": "115650cc6d3b0c95a047dce7ae90393e0e871e7037e10fdd7138e3ce330ad885"
+      "after": "b814c4d5a0b2af10ff748ae4834bfe1f5e12c6bd49976bebf5d0e5c2a84df511"
     },
     "vllm/model_executor/layers/mamba/checkpoint.py": {
       "patch": "checkpoint.patch",
       "before": "32662e9edaaad4ccdd91b8fafc31e3aade4a9e4b77e65b6af1d9f1c13e5cfb74",
-      "after": "0761365e2a451efc7c52a3f96ef2c280ac9233f4ee93c8ffb069623bc0f59aef"
+      "after": "d6a4808c8d17ab873f52c9b9ab37a23cff84c18de34ebda0bfd0313dc0990f0c"
     },
     "vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py": {
       "patch": "qwen_gdn_linear_attn.patch",
       "before": "5aab050494a828908c24b2da186a29ab8dbd7d721fdbc2f185dad0d036a99c9e",
-      "after": "b2f9df9bbc58cd59933cb228017b2761c7ff0d4c99cac5b52eb9e69144c59693"
+      "after": "e2207d4001777b49b227a20987eab0719dd0dd4d790d866ab6a0c6b6b8060542"
     },
     "vllm/models/qwen4_exp/nvidia/hyperconnection.py": {
       "patch": "hyperconnection.patch",
       "before": "32927826670ec210d6fd2c8ed055067cf47b705436ec13109ed238313a217ac9",
-      "after": "875782ae590c36ba3c4a63d3b6e05c500477aa85d141b7e8d9707f5f4f6819d3"
+      "after": "6b2f3a1a98a9f28397c21da5b75aa129de742ea79dc1c91f2cd625105f42b8bf"
     },
     "vllm/models/qwen4_exp/nvidia/model.py": {
       "patch": "model.patch",
       "before": "7231086ca7f183da3806f30ffc9eb4f9e697c81e6471c206a715fcd2dd8a18cb",
-      "after": "c59e25022b9155bb291c303e6da3b3599b5f41fec92688ae9fb41e834f91cdb0"
+      "after": "068b8b50cf495b675ee5d536dd4ee5498c31e3149cba91860c188ab2c702e4b1"
     },
     "vllm/models/qwen4_exp/nvidia/mtp.py": {
       "patch": "mtp.patch",
       "before": "5de0c296fc30d7cd7bad6440d6d5b4b7e1801dcd3d3b474d8f40e64f757d2eb3",
-      "after": "e5b4143480ff2bd188e1552731c37af852cb6c9ec879ece512eae3f83f3a3fb2"
+      "after": "33093c9765dfeb5c3ee6be37539812f5ace6b343738b31f043a35f5f4257494f"
     },
     "vllm/models/qwen4_exp/nvidia/ops/qsa_indexer.py": {
       "patch": "qsa_indexer.patch",
       "before": "797514a28795df414cf9d7266c6156d6e36485a149445abf1462ac0f115a69d6",
-      "after": "09c46a010cadde99cf23ec672c2ad1cedaeac50407228e8a01a75f6c733dce41"
+      "after": "9ea9e87d9c91eb0babec583948353b5c6bb79a96a495180dd260c29aba348468"
     },
     "vllm/v1/core/kv_cache_manager.py": {
       "patch": "kv_cache_manager.patch",
       "before": "ff998bba692660098811f3ae9f84e0ee2233a67fe3822b6861e18e5f655edee3",
-      "after": "96ceab397b96657e21e7e325e66f4fb5d79d5e1518c978abe366ba8300b4ab20"
+      "after": "630036e1dc164b2ad534f3225b2b2af2e36b5ac0b39143089d32ef0650954a61"
     },
     "vllm/v1/core/sched/scheduler.py": {
       "patch": "scheduler.patch",
       "before": "68c62516adbaad23cd4eb7e866c84f4f7a8cbe2a642b259d8fb0446f0d7dcd6d",
-      "after": "b2af5d257ddeb838dace93f0f66b7cfc105389845cfd75d339c024d0b222fc4d"
+      "after": "2a992b65cc9f7fea87efe50002894676bfb47cd16324b19a61bbfb9e695d1dfc"
     },
     "vllm/v1/worker/gpu/model_runner.py": {
       "patch": "model_runner.patch",
       "before": "522842542a8246ef2eff9cd8fbf7b90de2a17fc8a05babb6c7fec1a93dd4249d",
-      "after": "f7be419838e3a5c4226ce77321c65428e53dd726f04ae91707c2f21e793ba144"
+      "after": "9ade31301e5df3daf177e80aa5444dc707ad937fba55ef10d91b5178e8003d91"
     },
     "vllm/v1/worker/gpu/spec_decode/eagle/utils.py": {
       "patch": "utils.patch",
       "before": "5d590c3cae1f82cddfe83d894fae46c171174545a6843a868669a12367e77914",
-      "after": "edc0e08bc5b901c232665f69f85b70b7a6bd9817f57e1f15d24809a37ddb1089"
+      "after": "17af4a1366e3110a507a70697ef6bdc5cb2bbd4c6e3a13a3c9bd8f17b092a279"
     }
   },
   "modules": {

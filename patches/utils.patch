@@ -1,6 +1,13 @@
 --- a/vllm/v1/worker/gpu/spec_decode/eagle/utils.py
 +++ b/vllm/v1/worker/gpu/spec_decode/eagle/utils.py
-@@ -170,4 +170,10 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to initialize the draft vocabulary and packed BF16 head.
+ from typing import Literal
+
+ import torch
+@@ -170,4 +171,10 @@
                  if hasattr(module, "topk_indices_buffer"):
                      module.topk_indices_buffer = target_buffer
 

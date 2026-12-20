@@ -1,6 +1,13 @@
 --- a/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py
 +++ b/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py
-@@ -1454,6 +1454,7 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to capture and replay short Gated DeltaNet operations.
+ """Inference-only Qwen3-Next/Qwen3.5 model."""
+
+ import functools
+@@ -1454,6 +1455,7 @@
          self,
          hidden_states: torch.Tensor,
          qkvz_input: QuantizedActivation | None = None,
@@ -8,7 +15,7 @@
      ) -> torch.Tensor:
          """Forward pass with three parts:
          1. Input projection
-@@ -1468,7 +1469,12 @@
+@@ -1468,7 +1470,12 @@
          # Part 1: Input Projection
          # ============================================================
          qkvz_in = hidden_states if qkvz_input is None else qkvz_input
@@ -22,7 +29,7 @@
              mixed_qkvz, _ = self.in_proj_qkvz(qkvz_in)
              ba, _ = self.in_proj_ba(hidden_states)
          else:
-@@ -2325,10 +2331,18 @@
+@@ -2325,10 +2332,18 @@
                  initial_state = gather_initial_states(
                      ssm_state, prefill_state_indices, prefill_has_initial_state
                  )
@@ -42,7 +49,7 @@
                      q=query_non_spec,
                      k=key_non_spec,
                      v=value_non_spec,
-@@ -2508,7 +2522,17 @@
+@@ -2508,7 +2523,17 @@
          checkpoint_state = checkpoint_state[:num_rows]
          # The prefill kernel runs the trailing checkpoint rows.
          first = num_rows - initial_state.shape[0]

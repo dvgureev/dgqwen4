@@ -1,6 +1,13 @@
 --- a/vllm/models/qwen4_exp/nvidia/model.py
 +++ b/vllm/models/qwen4_exp/nvidia/model.py
-@@ -282,6 +282,24 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to overlap Qwen4 projections and expert computation.
+ """Inference-only Qwen4Exp model."""
+
+ from collections.abc import Iterable
+@@ -282,6 +283,24 @@
          # MoE SP also enables HC SP, while HC SP can be enabled independently.
          self.use_hc_sequence_parallel = is_hc_sequence_parallel_enabled(vllm_config)
          self.layer_idx = extract_layer_index(prefix)
@@ -25,7 +32,7 @@
          self.use_sequence_parallel = (
              vllm_config.parallel_config.use_sequence_parallel_moe
          )
-@@ -308,7 +326,7 @@
+@@ -308,7 +327,7 @@
                  vllm_config=vllm_config,
                  prefix=f"{prefix}.linear_attn",
                  gqa_interleaved_layout=False,
@@ -34,7 +41,7 @@
                  overlap_ba_proj=True,
              )
          elif layer_type in _QSA_LAYER_TYPES:
-@@ -320,7 +338,7 @@
+@@ -320,7 +339,7 @@
                      cache_config=vllm_config.cache_config,
                      quant_config=quant_config,
                      prefix=f"{prefix}.self_attn",
@@ -43,7 +50,7 @@
                  )
              else:
                  if topk_indices_buffer is None:
-@@ -332,7 +350,7 @@
+@@ -332,7 +351,7 @@
                      topk_indices_buffer=topk_indices_buffer,
                      quant_config=quant_config,
                      prefix=f"{prefix}.self_attn",
@@ -52,7 +59,7 @@
                  )
          else:
              raise ValueError(f"Invalid layer_type {layer_type}")
-@@ -344,8 +362,22 @@
+@@ -344,8 +363,22 @@
              self.mlp = Qwen4ExpSparseMoeBlock(
                  vllm_config=vllm_config,
                  prefix=f"{prefix}.mlp",
@@ -77,7 +84,7 @@
 
          hc_config = HyperConnectionConfig(
              hc_count=config.hc_count,
-@@ -377,6 +409,7 @@
+@@ -377,6 +410,7 @@
      ) -> tuple[torch.Tensor, BlockOutput, torch.Tensor]:
          if prev_block_output is None:
              assert prev_injection is None
@@ -85,7 +92,7 @@
          attn_hc = self.attn_hyper_connection
          if self.ple is not None:
              # PLE adds directly to the multi-stream state, so pending HC state
-@@ -398,8 +431,12 @@
+@@ -398,8 +432,12 @@
 
          # Fuse a pending combine with this HC module's mix when possible.
          if prev_block_output is not None:
@@ -100,7 +107,7 @@
              )
          else:
              hidden_states, block_input, injection = attn_hc.mix(hidden_states)
-@@ -407,8 +444,13 @@
+@@ -407,8 +445,13 @@
          if self.use_hc_sequence_parallel:
              # Positions retain the full token axis for both text and MRoPE inputs.
              block_input = sp_all_gather(block_input)[: positions.shape[-1]]
@@ -115,7 +122,7 @@
          elif self.layer_type in _QSA_LAYER_TYPES:
              attn_out = self.self_attn(
                  hidden_states=block_input,
-@@ -420,8 +462,9 @@
+@@ -420,8 +463,9 @@
          mlp_hc = self.mlp_hyper_connection
          if self.use_hc_sequence_parallel:
              attn_out = sp_reduce_scatter(attn_out)
@@ -127,7 +134,7 @@
          )
          if self.use_sequence_parallel:
              # MoE consumes local tokens and returns complete local outputs.
-@@ -429,7 +472,8 @@
+@@ -429,7 +473,8 @@
          else:
              if self.use_hc_sequence_parallel:
                  block_input = sp_all_gather(block_input)[: positions.shape[-1]]
@@ -137,7 +144,7 @@
              if self.use_hc_sequence_parallel:
                  assert isinstance(self.mlp, Qwen4ExpSparseMoeBlock)
                  reduce_output = self.mlp.experts.moe_config.skip_final_all_reduce
-@@ -693,6 +737,8 @@
+@@ -693,6 +738,8 @@
              if deepstack_input_embeds is not None and layer_idx < len(
                  deepstack_input_embeds
              ):

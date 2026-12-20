@@ -1,6 +1,13 @@
 --- a/vllm/distributed/device_communicators/cuda_communicator.py
 +++ b/vllm/distributed/device_communicators/cuda_communicator.py
-@@ -207,6 +207,13 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to accelerate two-GPU reductions and gathers.
+
+
+ import torch
+@@ -207,6 +208,13 @@
              # an MI300 series.
              self.qr_comm = QuickAllReduce(group=self.cpu_group, device=self.device)
 
@@ -14,7 +21,7 @@
          if self.world_size > 1:
              self._log_all_reduce_backend_selection()
 
-@@ -462,6 +469,15 @@
+@@ -462,6 +470,15 @@
              torch.distributed.all_reduce(out, group=self.device_group)
              return out
          assert pynccl_comm is not None
@@ -30,7 +37,7 @@
          out = pynccl_comm.all_reduce(input_)
          if out is None:
              # fall back to the default all-reduce using PyTorch.
-@@ -509,6 +525,11 @@
+@@ -509,6 +526,11 @@
                  return out
              return super().all_gather(input_, dim)
 
@@ -42,7 +49,7 @@
          input_size = input_.size()
          output_size = (input_size[0] * self.world_size,) + input_size[1:]
          output_tensor = torch.empty(
-@@ -862,6 +883,12 @@
+@@ -862,6 +884,12 @@
              raise ValueError("No PyNCCL communicator found")
 
      def destroy(self):

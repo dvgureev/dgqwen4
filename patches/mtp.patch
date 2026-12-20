@@ -1,6 +1,13 @@
 --- a/vllm/models/qwen4_exp/nvidia/mtp.py
 +++ b/vllm/models/qwen4_exp/nvidia/mtp.py
-@@ -498,7 +498,8 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to score proposals with a reduced draft vocabulary.
+ """Inference-only Qwen4Exp MTP (Multi-Token Predictor) model.
+
+ The MTP draft model reuses the Qwen4Exp backbone (PLE/HC/MoE) but:
+@@ -498,7 +499,8 @@
      def compute_logits(
          self, hidden_states: torch.Tensor, spec_step_idx: int = 0
      ) -> torch.Tensor | None:

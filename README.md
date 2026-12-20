@@ -91,4 +91,12 @@ python3 -m benchmarks report --third-gpu
 
 Сценарии для сравнения на своих картах, включая диалоги с инструментами и раздельную проверку рассуждений, приведены в [инструкции](docs/BENCHMARKS.md).
 
-Тесты на CPU запускаются командой `python3 -B -m unittest discover -s tests -v`. Сведения об исходниках и лицензиях приведены в [NOTICE](NOTICE.md).
+Тесты на CPU запускаются командой `python3 -B -m unittest discover -s tests -v`.
+
+## Лицензии
+
+Авторский код dgqwen4 распространяется по [лицензии MIT](LICENSE). Copyright (c) 2026 Dmitry Gureev.
+
+Для фрагментов vLLM в патчах действует [Apache License 2.0](licenses/Apache-2.0.txt). Веса и базовый образ загружаются отдельно. В [NOTICE.md](NOTICE.md) указаны источники компонентов, изменения в vLLM и весах, а также условия поставщиков.
+
+В ускоренном образе копии лицензий MIT и Apache 2.0, `NOTICE.md` и оба файла `*.lock.json` находятся в `/usr/local/share/doc/dgqwen4/`.

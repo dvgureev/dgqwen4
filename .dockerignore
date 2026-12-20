@@ -1,6 +1,12 @@
 **
 !Dockerfile
 !engine.lock.json
+!model.lock.json
+!LICENSE
+!NOTICE.md
+!licenses/
+licenses/*
+!licenses/Apache-2.0.txt
 !engine/
 engine/*
 !engine/*.py

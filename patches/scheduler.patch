@@ -1,6 +1,13 @@
 --- a/vllm/v1/core/sched/scheduler.py
 +++ b/vllm/v1/core/sched/scheduler.py
-@@ -375,6 +375,9 @@
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++# Modified by the dgqwen4 project to schedule turn checkpoints and adaptive MTP lengths.
+ import itertools
+ import time
+ from collections import defaultdict, deque
+@@ -375,6 +376,9 @@
                  vllm_num_speculative_tokens=self.num_spec_tokens,
              )
 
@@ -10,7 +17,7 @@
          self.num_hash_lookahead_tokens = vllm_config.num_hash_lookahead_tokens
 
          # Create the KV cache manager.
-@@ -683,6 +686,11 @@
+@@ -683,6 +687,11 @@
              else 0,
              # Marconi shared-prefix junction: cache its state so sibling
              # requests sharing the prefix can reuse it.
@@ -22,7 +29,7 @@
              junction_stop if start < junction < end else 0,
          )
          # Stop at the earliest mandatory position strictly inside the chunk.
-@@ -738,6 +746,7 @@
+@@ -738,6 +747,7 @@
          # and the "jump decoding" optimization in the future.
 
          scheduled_new_reqs: list[Request] = []
@@ -30,7 +37,7 @@
          scheduled_running_reqs: list[Request] = []
          preempted_reqs: list[Request] = []
 
-@@ -1331,6 +1340,7 @@
+@@ -1331,6 +1341,7 @@
                  # rewriting its cached KV. An async load replays once the KV
                  # has arrived (_update_waiting_for_remote_kv).
                  num_replay_tokens = 0
@@ -38,7 +45,7 @@
 
                  if (
                      load_kv_async
-@@ -1414,12 +1424,20 @@
+@@ -1414,12 +1425,20 @@
 
                      # Apply Mamba alignment before encoder caps.
                      if self.need_mamba_block_aligned_split:
@@ -59,7 +66,7 @@
                          if num_new_tokens == 0:
                              break
                          if (
-@@ -1527,6 +1545,7 @@
+@@ -1527,6 +1546,7 @@
                      full_sequence_must_fit=self.scheduler_reserve_full_isl,
                      reserved_blocks=reserved_blocks,
                      has_scheduled_reqs=bool(self.running),
@@ -67,7 +74,7 @@
                  )
 
                  if new_blocks is None:
-@@ -1635,6 +1654,8 @@
+@@ -1635,6 +1655,8 @@
                  ):
                      raise RuntimeError(f"Invalid request status: {request.status}")
                  scheduled_new_reqs.append(request)
@@ -76,7 +83,7 @@
 
                  if self.lora_config and request.lora_request:
                      scheduled_loras.add(request.lora_request.lora_int_id)
-@@ -1718,6 +1739,12 @@
+@@ -1718,6 +1740,12 @@
              for req in scheduled_new_reqs
          ]
 
@@ -89,7 +96,7 @@
          with record_function_or_nullcontext("schedule: make_cached_request_data"):
              cached_reqs_data = self._make_cached_request_data(
                  scheduled_running_reqs,
-@@ -1783,6 +1810,9 @@
+@@ -1783,6 +1811,9 @@
                  len(num_scheduled_tokens)
              ]
 
@@ -99,7 +106,7 @@
          scheduler_output = SchedulerOutput(
              scheduled_new_reqs=new_reqs_data,
              scheduled_cached_reqs=cached_reqs_data,
-@@ -2510,6 +2540,7 @@
+@@ -2510,6 +2541,7 @@
                      num_draft_tokens = num_verified = len(scheduled_spec_token_ids)
                  num_sampled = self.num_sampled_tokens_per_step
                  num_accepted = max(len(generated_token_ids) - num_sampled, 0)
@@ -107,7 +114,7 @@
                  num_rejected = len(scheduled_spec_token_ids) - num_accepted
                  # Rejections roll back num_computed_tokens (and, under async
                  # scheduling, num_output_placeholders, which covers the spec
-@@ -4111,3 +4142,24 @@
+@@ -4111,3 +4143,24 @@
          self.failed_recving_kv_req_ids |= async_failed_req_ids
          # Return sync affected IDs to skip in update_from_output
          return sync_failed_req_ids
