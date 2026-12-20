@@ -1,0 +1,19 @@
+--- a/vllm/model_executor/layers/fused_moe/fused_moe.py
++++ b/vllm/model_executor/layers/fused_moe/fused_moe.py
+@@ -904,6 +904,16 @@
+         raise ValueError("topk_weights must be contiguous")
+     assert sorted_token_ids is None or sorted_token_ids.stride(0) == 1
+     assert not (A_is_sorted or C_is_sorted) or sorted_token_ids is not None
++    if (use_fp8_w8a8 and mul_routed_weight and top_k==1 and A.shape in ((32,256),(40,256))
++            and not A_is_sorted and not C_is_sorted and sorted_token_ids is None
++            and not use_int8_w8a8 and not use_int8_w8a16 and not use_int4_w4a16
++            and B_bias is None and block_shape==[128,128] and compute_type==tl.bfloat16
++            and config["BLOCK_SIZE_K"]>=128
++            and not enable_swap_ab(config["BLOCK_SIZE_M"],config["BLOCK_SIZE_N"])):
++        from expert_down import down,eligible
++        if eligible(A,B,C,A_scale,B_scale,topk_weights,expert_ids):
++            down(A,B,C,A_scale,B_scale,topk_weights,expert_ids)
++            return
+
+     # Callers that predate the split of the activation and weight scale layouts
+     # got per-channel weight scales whenever the activations were per-channel.

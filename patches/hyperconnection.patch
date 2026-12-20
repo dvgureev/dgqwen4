@@ -1,0 +1,48 @@
+--- a/vllm/models/qwen4_exp/nvidia/hyperconnection.py
++++ b/vllm/models/qwen4_exp/nvidia/hyperconnection.py
+@@ -162,6 +162,9 @@
+         self._sm100_down_min_m = SM100_DOWN_MIN_M.get(
+             (self.hidden_size, self.hc_lowrank), 9
+         )
++        if current_platform.is_device_capability(89):
++            from small_hc import initialize
++            initialize()
+         if self._use_hc_up_gate_mix_small_m and (
+             current_platform.is_device_capability_family(100)
+             or current_platform.is_device_capability(90)
+@@ -206,6 +209,16 @@
+                 self.hc_lowrank,
+                 self.hc_count,
+             )
++        if (num_tokens in (3,4,5) and current_platform.is_device_capability(89)
++                and self.hc_lowrank==256 and self.hc_count==4 and self.pad_size==12
++                and not envs.VLLM_BATCH_INVARIANT and xn.is_contiguous()
++                and xn.shape[1]==8192 and xn.dtype==torch.bfloat16
++                and isinstance(self.input_mix_weight_down_block_inject, MergedColumnParallelLinear)):
++            weight = self.input_mix_weight_down_block_inject.weight
++            if weight.dtype==torch.bfloat16 and weight.shape==(272,8192) and weight.is_contiguous():
++                from small_hc import down
++                val,inj=down(xn,weight)
++                return val,inj
+         down_and_injection = self.input_mix_weight_down_block_inject(xn)
+         split_sizes = [self.hc_lowrank, self.hc_count, self.pad_size]
+         lowrank, injection, _ = down_and_injection.split(split_sizes, dim=-1)
+@@ -219,6 +232,18 @@
+         lora = not isinstance(self.input_mix_weight_up, ReplicatedLinear)
+         sm100 = current_platform.is_device_capability_family(100)
+         sm90 = current_platform.is_device_capability(90)
++
++        if (not lora and current_platform.is_device_capability(89)
++                and self._use_hc_up_gate_mix_triton and self.hc_count == 4
++                and w_up.shape == (8192, 256) and w_up.dtype == torch.bfloat16
++                and (1 <= num_tokens <= 32 or num_tokens >= 256)):
++            from ada_hc import mix
++            if num_tokens in (1,3,4,5) and lowrank.dtype==xn.dtype==torch.bfloat16:
++                from small_hc import up
++                proposal=up(lowrank,xn,w_up)
++                return proposal
++            out = mix(lowrank, xn, w_up)
++            return out
+
+         if not lora and sm100 and self._use_hc_up_gate_mix_tcgen05:
+             if num_tokens <= 32:

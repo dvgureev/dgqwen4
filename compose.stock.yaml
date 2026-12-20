@@ -1,0 +1,86 @@
+name: dgqwen4
+services:
+  qwen:
+    image: vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286
+    shm_size: "32gb"
+    stop_grace_period: 90s
+    ports:
+      - "127.0.0.1:${DGQ_PORT:-8000}:8080"
+    volumes:
+      - type: bind
+        source: ./data/model
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+      - triton:/root/.triton
+    secrets:
+      - api_key
+    environment:
+      - "VLLM_NO_USAGE_STATS=1"
+      - "PYTORCH_ALLOC_CONF=expandable_segments:True"
+      - "CUDA_DEVICE_ORDER=PCI_BUS_ID"
+      - "VLLM_USE_RUST_FRONTEND=1"
+      - "PYTHONPATH=/model/extras/script_guard"
+      - "SCRIPT_GUARD_LATIN=4"
+      - "SCRIPT_GUARD_OTHER=4"
+      - "HF_HUB_OFFLINE=1"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${DGQ_GPU0:-0}", "${DGQ_GPU1:-1}"]
+              capabilities: [gpu]
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        VLLM_API_KEY="$$(cat /run/secrets/api_key)"
+        test -n "$$VLLM_API_KEY"
+        export VLLM_API_KEY
+        exec vllm serve "$$@"
+      - dgqwen4
+    command:
+      - "/model"
+      - "--served-model-name"
+      - "${DGQ_MODEL:-qwen4}"
+      - "--trust-remote-code"
+      - "--logits-processors"
+      - "script_guard:ScriptGuard"
+      - "--enable-prefix-caching"
+      - "--tensor-parallel-size"
+      - "2"
+      - "--max-model-len"
+      - "1048576"
+      - "--gpu-memory-utilization"
+      - "0.92"
+      - "--max-num-seqs"
+      - "20"
+      - "--max-num-batched-tokens"
+      - "8192"
+      - "--disable-flashinfer-autotune"
+      - "--kv-cache-dtype"
+      - "fp8"
+      - "--enable-auto-tool-choice"
+      - "--tool-call-parser"
+      - "qwen4"
+      - "--reasoning-parser"
+      - "qwen4"
+      - "--speculative-config"
+      - '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'
+      - "--port"
+      - "8080"
+      - "--host"
+      - "0.0.0.0"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/health', timeout=5).close()"]
+      start_period: 25m
+      interval: 10s
+      timeout: 8s
+      retries: 6
+volumes:
+  triton:
+secrets:
+  api_key:
+    file: ./.local/api_key

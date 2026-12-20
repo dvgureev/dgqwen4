@@ -1,0 +1,27 @@
+--- a/vllm/v1/worker/gpu/model_runner.py
++++ b/vllm/v1/worker/gpu/model_runner.py
+@@ -2050,6 +2050,11 @@
+
+         attn_metadata = None
+         slot_mappings_by_layer = None
++        q4_plan=None
++        if not dummy_run and scheduler_output.scheduled_new_reqs:
++            import q4_inline
++            q4_plan=q4_inline.ticket(scheduler_output.scheduled_new_reqs,input_batch,batch_desc,
++                                     self.model_state._mamba_ctx)
+         ubatch_state: UBatchState | None = None
+         if batch_desc.num_ubatches > 1:
+             assert self.ubatch_runner is not None
+@@ -2078,7 +2083,11 @@
+                     [g for g in groups if not isinstance(g.kv_cache_spec, MambaSpec)]
+                     for groups in attn_groups
+                 ]
+-            attn_metadata = self.model_state.prepare_attn(
++            q4_prepare=self.model_state.prepare_attn
++            if q4_plan is not None:
++                from functools import partial as q4_partial
++                q4_prepare=q4_partial(q4_inline.prepare,q4_prepare,q4_plan,False)
++            attn_metadata = q4_prepare(
+                 input_batch,
+                 batch_desc.cg_mode,
+                 block_tables,

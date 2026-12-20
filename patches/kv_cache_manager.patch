@@ -1,0 +1,62 @@
+--- a/vllm/v1/core/kv_cache_manager.py
++++ b/vllm/v1/core/kv_cache_manager.py
+@@ -373,6 +373,10 @@
+             num_new_computed_tokens + num_uncached if num_uncached else 0
+         )
+
++        if self.mamba_shared_prefix_checkpoint:
++            from turn_boundary import choose
++            shared_prefix_boundary = choose(self.block_pool,request,max_cache_hit_length,
++                                            num_new_computed_tokens,shared_prefix_boundary)
+         blocks = self.create_kv_cache_blocks(computed_blocks)
+         return blocks, num_new_computed_tokens, shared_prefix_boundary
+
+@@ -439,6 +443,7 @@
+         reserved_blocks: int = 0,
+         has_scheduled_reqs: bool = True,
+         skip_zeroing_group_ids: tuple[int, ...] = (),
++        q4_plan=None,
+     ) -> KVCacheBlocks | None:
+         """Add slots for a request with new tokens to append.
+
+@@ -633,6 +638,8 @@
+
+         # Keep `reserved_blocks` free for other in-flight sequences, and an
+         # additional watermark of headroom for waiting/preempted admissions.
++        if q4_plan is not None:
++            reserved_blocks+=len(q4_plan[3])
+         available_blocks = self.block_pool.get_num_free_blocks() - reserved_blocks
+         required_blocks = num_blocks_to_allocate + watermark_blocks
+         deficit = required_blocks - available_blocks
+@@ -686,6 +693,9 @@
+             total_computed_tokens + num_new_tokens,
+             request.num_tokens,
+         )
++        if q4_plan is not None:
++            import q4_inline
++            q4_inline.allocate(self,request,q4_plan,total_computed_tokens,num_tokens_to_cache)
+         self.coordinator.cache_blocks(request, num_tokens_to_cache)
+
+         return self.create_kv_cache_blocks(new_blocks)
+@@ -699,6 +709,10 @@
+             request: The request to free the blocks.
+
+         """
++        if (self.mamba_shared_prefix_checkpoint and request.shared_prefix_boundary
++                and request.shared_prefix_boundary % 2176):
++            from turn_boundary import publish
++            publish(self,request)
+         self.coordinator.free(request)
+
+     def remove_skipped_blocks(
+@@ -733,6 +747,10 @@
+             The request's blocks in allocation order.
+
+         """
++        if (self.mamba_shared_prefix_checkpoint and request.shared_prefix_boundary
++                and request.shared_prefix_boundary % 2176):
++            from turn_boundary import publish
++            publish(self,request)
+         return self.coordinator.pop_blocks_for_free(request)
+
+     def evict_blocks(self, block_ids: set[int]) -> None:

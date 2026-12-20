@@ -1,0 +1,109 @@
+{
+  "image": "vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286",
+  "files": {
+    "vllm/distributed/device_communicators/cuda_communicator.py": {
+      "patch": "cuda_communicator.patch",
+      "before": "f6e3f9c0fa2c4d63179feb8f6e5a606fd77306d7080dbe986cc23f8daffb46a2",
+      "after": "af9f895ef542a55d046614d3ee68b6bdc0a21febd124a075906b6ca9beb85757"
+    },
+    "vllm/model_executor/layers/fused_moe/fused_moe.py": {
+      "patch": "fused_moe.patch",
+      "before": "42823bace6b83907529adbe6380ac332862e188a4281565f93b8e6057cdd6d5b",
+      "after": "115650cc6d3b0c95a047dce7ae90393e0e871e7037e10fdd7138e3ce330ad885"
+    },
+    "vllm/model_executor/layers/mamba/checkpoint.py": {
+      "patch": "checkpoint.patch",
+      "before": "32662e9edaaad4ccdd91b8fafc31e3aade4a9e4b77e65b6af1d9f1c13e5cfb74",
+      "after": "0761365e2a451efc7c52a3f96ef2c280ac9233f4ee93c8ffb069623bc0f59aef"
+    },
+    "vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py": {
+      "patch": "qwen_gdn_linear_attn.patch",
+      "before": "5aab050494a828908c24b2da186a29ab8dbd7d721fdbc2f185dad0d036a99c9e",
+      "after": "b2f9df9bbc58cd59933cb228017b2761c7ff0d4c99cac5b52eb9e69144c59693"
+    },
+    "vllm/models/qwen4_exp/nvidia/hyperconnection.py": {
+      "patch": "hyperconnection.patch",
+      "before": "32927826670ec210d6fd2c8ed055067cf47b705436ec13109ed238313a217ac9",
+      "after": "875782ae590c36ba3c4a63d3b6e05c500477aa85d141b7e8d9707f5f4f6819d3"
+    },
+    "vllm/models/qwen4_exp/nvidia/model.py": {
+      "patch": "model.patch",
+      "before": "7231086ca7f183da3806f30ffc9eb4f9e697c81e6471c206a715fcd2dd8a18cb",
+      "after": "c59e25022b9155bb291c303e6da3b3599b5f41fec92688ae9fb41e834f91cdb0"
+    },
+    "vllm/models/qwen4_exp/nvidia/mtp.py": {
+      "patch": "mtp.patch",
+      "before": "5de0c296fc30d7cd7bad6440d6d5b4b7e1801dcd3d3b474d8f40e64f757d2eb3",
+      "after": "e5b4143480ff2bd188e1552731c37af852cb6c9ec879ece512eae3f83f3a3fb2"
+    },
+    "vllm/models/qwen4_exp/nvidia/ops/qsa_indexer.py": {
+      "patch": "qsa_indexer.patch",
+      "before": "797514a28795df414cf9d7266c6156d6e36485a149445abf1462ac0f115a69d6",
+      "after": "09c46a010cadde99cf23ec672c2ad1cedaeac50407228e8a01a75f6c733dce41"
+    },
+    "vllm/v1/core/kv_cache_manager.py": {
+      "patch": "kv_cache_manager.patch",
+      "before": "ff998bba692660098811f3ae9f84e0ee2233a67fe3822b6861e18e5f655edee3",
+      "after": "96ceab397b96657e21e7e325e66f4fb5d79d5e1518c978abe366ba8300b4ab20"
+    },
+    "vllm/v1/core/sched/scheduler.py": {
+      "patch": "scheduler.patch",
+      "before": "68c62516adbaad23cd4eb7e866c84f4f7a8cbe2a642b259d8fb0446f0d7dcd6d",
+      "after": "b2af5d257ddeb838dace93f0f66b7cfc105389845cfd75d339c024d0b222fc4d"
+    },
+    "vllm/v1/worker/gpu/model_runner.py": {
+      "patch": "model_runner.patch",
+      "before": "522842542a8246ef2eff9cd8fbf7b90de2a17fc8a05babb6c7fec1a93dd4249d",
+      "after": "f7be419838e3a5c4226ce77321c65428e53dd726f04ae91707c2f21e793ba144"
+    },
+    "vllm/v1/worker/gpu/spec_decode/eagle/utils.py": {
+      "patch": "utils.patch",
+      "before": "5d590c3cae1f82cddfe83d894fae46c171174545a6843a868669a12367e77914",
+      "after": "edc0e08bc5b901c232665f69f85b70b7a6bd9817f57e1f15d24809a37ddb1089"
+    }
+  },
+  "modules": {
+    "ada_hc.py": "5752d9a8e28eaa9ef9f593bd75e1c53704ed4281be6c5c94fc216f1827c58ed6",
+    "bf_head.py": "8f1c2830534aca9562f741120eb4f914c3fd68058e7c3791afae1a73885a02e1",
+    "bf_pack.py": "a85fba0537cc3f7b94d9550282484e5ea1decd6c28f1f628eb1537163409f4fb",
+    "columns.py": "832c880f1ec539c3ea5949afea4d24d4f3b1303fe652fe8041b093dc01461405",
+    "delta_graph.py": "109d8fa090a2d8a0963d24e00e9536d2bb0066cea70a470391debcaafa366a23",
+    "draft_i4.py": "1c66536b5f8f6854b8effebac3e20b62f7b12b0e02af910dd5a6f82c089c6e9d",
+    "draft_order.py": "d6516e50fedb3bb3e3319305c21d46cffd93f639ed5028b9b12955829fae755f",
+    "draft_rescore.py": "b3c134bfba0b766c52799e9f475d206bfc60437d324400b12da196f25ea39bd0",
+    "draft_vocab.py": "f90fa915373dd4d586109cff8cf773ff4db773a9d5a05ce79542d72c6a3479e7",
+    "exact_tp.py": "0f3ee36b8dd8fa697026b30ef4614316377a09e178d469de18e877ea7b712b0c",
+    "expert_down.py": "2ad62b6af5b2ffbc19b9fb48e4e7411c824c1db760daf28c641040f71579cdea",
+    "expert_overlap.py": "151494c02af21fd446c7d3cdefc809efafc9ab1538e97687f6af810673f91d46",
+    "gather_tp.py": "bb431dccc63910bb496ad906269d557c0b302421b994ce7a52f19def73aeae37",
+    "gdn_mirror.py": "53354533340068c3965d46b010a0f6bc997d00562885e8b17c1ec384d33c08dc",
+    "lt_panel.py": "7f63a98f9651bd9942cbbc075c1c97976081b79ca23b7d6be3eaa823816672f0",
+    "lt_plan.py": "211847639cfa33a2178fd89c581bb1037fee51452a4c40bc6b11aeca4844bad8",
+    "overlap.py": "e5a1482b8819baaf76a195f26dd3bdf6f932c9a56ca6762c490e6b2197816e97",
+    "projection_ahead.py": "35f47e7ab00a36c4a0b7982e9d332e6fad70fe168899d0ef6f815b34949759bc",
+    "q4_inline.py": "cb73b047cb5d1d0846ce4da826d15f8f47b98acdb9bd62ba4fd2ffe61d277da6",
+    "qsa_exact.py": "65933d6d23c4d8f602bc8bdc2143e16955e742896e009884731dd1bb86370b3f",
+    "ru_guard.py": "cb1238505ad52a18db72888f64ed7600cbd631cb2595599b6b3f9e73128503df",
+    "ru_kernel.py": "3eac1dd2a2bfa689c4ad6af4e7e0194a16b2b230002bfb6e6734a6ba02256fe4",
+    "ru_policy.py": "9cc827c8478d29bb0ab9db1055a356587592de8e6443ff4da1f7c931e77290b4",
+    "shared_branch.py": "b08fc931a8f145014e2b0311ec6c02c111593fc4a6186c90886710957bc18a2e",
+    "sm89_out.py": "366e5c3acd59ebf7c51d978c8276f0675cd525b2ba0b1c2ee21c89360322d9d1",
+    "small_hc.py": "47bf696643f97f2df724f927fe869708a17321b6fc70a456fe83e89bc80a19b5",
+    "small_tp.py": "7b4866b8775d29ebd72673dff18c896cd15d8dd2d30db9eddaa8c9ec7b78062d",
+    "target_shapes.py": "057c74d6f105ed9fde9f30cbec95db9024aae9dc24570460ea3bfb080ad1e258",
+    "turn_boundary.py": "1e3db142ac0376df5948a9ae274f392d37bf2f778ba74fe727ce6984a113408a"
+  },
+  "kernels": {
+    "bf_pack.cu": "7bf8e4edb957b9cd1d9fbd04d89c681a62379a252acc765656478ab60178c057",
+    "columns.cu": "43b7f3e1a19a36c81a611e9b953b73bad19fdad6dc923ee510ef6909d55a4ceb",
+    "compact.cuh": "bd6deea81d5aee2be84f99f32528818b021dd62d981229dc7fc057550962b1e8",
+    "exact.cuh": "f36badfeab344789372f8df05a758ee18b998289615e13250e21b283ee88379f",
+    "exact_lib.cu": "d4542d5c1463b3e26959c37b6bc4942ba3909477ccf815725be52cc4b4ce8d32",
+    "gather.cu": "b4135f99f4aa62ca551e35d6bf830b6c88ca62fbd865a337bb306f39ca722fbc",
+    "hc_lt.cpp": "d8de00ade4d699fc0d6d63ae952f577a75c1608099db8717153b9a140089c993",
+    "mailbox.cu": "15159fde4a84d7951f5524d98617a571091d9703ca683f51fa7489a52a627a38",
+    "qsa_exact.cu": "f2aac3be2bf081cc63827ecd92ab1e2b66250e34c330a6056b7da056bbec1f4e",
+    "qsa_tiles.cuh": "6b08454ad933a83cc63e791194e565722b268c06275a4c475e1495f4b64571b9",
+    "score_join.cu": "3390644d89a4adff1b165050b771c8ae1224e90132134b2fa32b8b70a7d3eaf0"
+  }
+}

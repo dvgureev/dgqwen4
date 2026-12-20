@@ -1,0 +1,57 @@
+--- a/vllm/distributed/device_communicators/cuda_communicator.py
++++ b/vllm/distributed/device_communicators/cuda_communicator.py
+@@ -207,6 +207,13 @@
+             # an MI300 series.
+             self.qr_comm = QuickAllReduce(group=self.cpu_group, device=self.device)
+
++        self._q4_join = None
++        self._q4_mailbox = None
++        if self.world_size == 2 and self.unique_name.split(":")[0] == "tp":
++            from small_tp import Mailbox
++            self._q4_mailbox = Mailbox(self.pynccl_comm)
++            from gather_tp import Join
++            self._q4_join = Join(self.pynccl_comm,packed=True)
+         if self.world_size > 1:
+             self._log_all_reduce_backend_selection()
+
+@@ -462,6 +469,15 @@
+             torch.distributed.all_reduce(out, group=self.device_group)
+             return out
+         assert pynccl_comm is not None
++        if (input_.dtype == torch.bfloat16 and input_.numel() >= 6291456
++                and self.world_size == 2 and self.unique_name.split(":")[0] == "tp"):
++            import exact_tp
++            return exact_tp.reduce(pynccl_comm, input_)
++        if (self._q4_mailbox is not None and input_.dtype == torch.bfloat16
++                and input_.numel() in self._q4_mailbox.parts and not pynccl_comm._stream_comms
++                and torch.cuda.is_current_stream_capturing()):
++            box = self._q4_mailbox
++            return box.launch(input_)
+         out = pynccl_comm.all_reduce(input_)
+         if out is None:
+             # fall back to the default all-reduce using PyTorch.
+@@ -509,6 +525,11 @@
+                 return out
+             return super().all_gather(input_, dim)
+
++        if (self._q4_join is not None and dim == input_.ndim-1 and not pynccl_comm._stream_comms
++                and self._q4_join.key(input_) in self._q4_join.parts
++                and (torch.cuda.is_current_stream_capturing()
++                     or (input_.ndim == 2 and input_.shape[-1] == 124160))):
++            return self._q4_join.launch(input_)
+         input_size = input_.size()
+         output_size = (input_size[0] * self.world_size,) + input_size[1:]
+         output_tensor = torch.empty(
+@@ -862,6 +883,12 @@
+             raise ValueError("No PyNCCL communicator found")
+
+     def destroy(self):
++        if getattr(self,"_q4_join",None) is not None:
++            self._q4_join.close()
++            self._q4_join = None
++        if getattr(self,"_q4_mailbox",None) is not None:
++            self._q4_mailbox.close()
++            self._q4_mailbox = None
+         if self.pynccl_comm is not None:
+             self.pynccl_comm.destroy()
+             self.pynccl_comm = None

@@ -1,0 +1,134 @@
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -375,6 +375,9 @@
+                 vllm_num_speculative_tokens=self.num_spec_tokens,
+             )
+
++        if self.num_spec_tokens!=4 or self.dynamic_sd_lookup != [0,4]+[3]*19:
++            raise RuntimeError("expected native dynamic schedule with 20 slots")
++        print("Q4_ADAPT_READY",3,4,flush=True)
+         self.num_hash_lookahead_tokens = vllm_config.num_hash_lookahead_tokens
+
+         # Create the KV cache manager.
+@@ -683,6 +686,11 @@
+             else 0,
+             # Marconi shared-prefix junction: cache its state so sibling
+             # requests sharing the prefix can reuse it.
++            # Keep the preceding full page when a user-turn fork would
++            # otherwise skip it on the prompt's final chunk.
++            block_floored if (self.mamba_shared_prefix_checkpoint
++                            and start < block_floored < junction_stop < end
++                            and junction_stop <= request.num_prompt_tokens) else 0,
+             junction_stop if start < junction < end else 0,
+         )
+         # Stop at the earliest mandatory position strictly inside the chunk.
+@@ -738,6 +746,7 @@
+         # and the "jump decoding" optimization in the future.
+
+         scheduled_new_reqs: list[Request] = []
++        q4_admitted={}
+         scheduled_running_reqs: list[Request] = []
+         preempted_reqs: list[Request] = []
+
+@@ -1331,6 +1340,7 @@
+                 # rewriting its cached KV. An async load replays once the KV
+                 # has arrived (_update_waiting_for_remote_kv).
+                 num_replay_tokens = 0
++                q4_plan=None
+
+                 if (
+                     load_kv_async
+@@ -1414,12 +1424,20 @@
+
+                     # Apply Mamba alignment before encoder caps.
+                     if self.need_mamba_block_aligned_split:
++                        q4_before = num_new_tokens
+                         num_new_tokens = self._mamba_block_aligned_split(
+                             request,
+                             num_new_tokens,
+                             num_new_local_computed_tokens,
+                             num_external_computed_tokens,
+                         )
++                        if 128<q4_before<=2048 and num_new_local_computed_tokens>=8192:
++                            import q4_inline
++                            q4_plan=q4_inline.candidate(self,request,new_computed_blocks,
++                                   num_new_local_computed_tokens,q4_before,num_new_tokens,
++                                   num_external_computed_tokens,num_replay_tokens)
++                            if q4_plan is not None:
++                                num_new_tokens=q4_before
+                         if num_new_tokens == 0:
+                             break
+                         if (
+@@ -1527,6 +1545,7 @@
+                     full_sequence_must_fit=self.scheduler_reserve_full_isl,
+                     reserved_blocks=reserved_blocks,
+                     has_scheduled_reqs=bool(self.running),
++                    q4_plan=q4_plan,
+                 )
+
+                 if new_blocks is None:
+@@ -1635,6 +1654,8 @@
+                 ):
+                     raise RuntimeError(f"Invalid request status: {request.status}")
+                 scheduled_new_reqs.append(request)
++                if q4_plan is not None:
++                    q4_admitted[request_id]=q4_plan
+
+                 if self.lora_config and request.lora_request:
+                     scheduled_loras.add(request.lora_request.lora_int_id)
+@@ -1718,6 +1739,12 @@
+             for req in scheduled_new_reqs
+         ]
+
++        for q4_row in new_reqs_data:
++            q4_row.q4_inline=None
++            if (plan:=q4_admitted.pop(q4_row.req_id,None)) is not None:
++                q4_row.q4_inline=q4_inline.pack(self.kv_cache_manager,q4_row,plan)
++        if q4_admitted:
++            raise RuntimeError("inline checkpoint without matching admission")
+         with record_function_or_nullcontext("schedule: make_cached_request_data"):
+             cached_reqs_data = self._make_cached_request_data(
+                 scheduled_running_reqs,
+@@ -1783,6 +1810,9 @@
+                 len(num_scheduled_tokens)
+             ]
+
++        if num_scheduled_tokens:
++            num_spec_tokens_to_schedule=q4_budget(
++                num_spec_tokens_to_schedule,num_scheduled_tokens,self.requests)
+         scheduler_output = SchedulerOutput(
+             scheduled_new_reqs=new_reqs_data,
+             scheduled_cached_reqs=cached_reqs_data,
+@@ -2510,6 +2540,7 @@
+                     num_draft_tokens = num_verified = len(scheduled_spec_token_ids)
+                 num_sampled = self.num_sampled_tokens_per_step
+                 num_accepted = max(len(generated_token_ids) - num_sampled, 0)
++                q4_record(request,num_verified,num_accepted,output_is_stale)
+                 num_rejected = len(scheduled_spec_token_ids) - num_accepted
+                 # Rejections roll back num_computed_tokens (and, under async
+                 # scheduling, num_output_placeholders, which covers the spec
+@@ -4111,3 +4142,24 @@
+         self.failed_recving_kv_req_ids |= async_failed_req_ids
+         # Return sync affected IDs to skip in update_from_output
+         return sync_failed_req_ids
++
++
++def q4_record(request,verified,kept,stale):
++    if stale or verified<3:
++        return
++    history=((getattr(request,"_q4_history",0)<<1)|int(kept>=3))&65535
++    request._q4_history=history
++    successes=history.bit_count()
++    if successes>=9:
++        request._q4_long=True
++    elif successes<=6:
++        request._q4_long=False
++
++
++def q4_budget(default,scheduled,requests):
++    # This decision is made once on the CPU before generating the next set.
++    # Admission and multi-request batches start at the shorter length.
++    if default!=4 or len(scheduled)!=1:
++        return default
++    request=requests.get(next(iter(scheduled)))
++    return 4 if getattr(request,"_q4_long",False) else 3

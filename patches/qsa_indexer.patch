@@ -1,0 +1,13 @@
+--- a/vllm/models/qwen4_exp/nvidia/ops/qsa_indexer.py
++++ b/vllm/models/qwen4_exp/nvidia/ops/qsa_indexer.py
+@@ -600,6 +600,10 @@
+         if use_cooperative_topk
+         else torch.ops._C.persistent_topk
+     )
++    if block_topk == 512 and 0 < logits.shape[1] <= 524288:
++        import qsa_exact
++        qsa_exact.apply(logits,visible_blocks,block_indices,topk_workspace)
++        return
+     topk_op(
+         logits,
+         visible_blocks,

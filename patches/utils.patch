@@ -1,0 +1,13 @@
+--- a/vllm/v1/worker/gpu/spec_decode/eagle/utils.py
++++ b/vllm/v1/worker/gpu/spec_decode/eagle/utils.py
+@@ -170,4 +170,10 @@
+                 if hasattr(module, "topk_indices_buffer"):
+                     module.topk_indices_buffer = target_buffer
+
++    from draft_vocab import prepare
++    if draft_head is not eagle_model.lm_head:
++        raise RuntimeError("expected private projection")
++    prepare(draft_head,get_target_lm_head(target_model,target_language_model),75776,64)
++    from bf_head import prepare as install_head
++    install_head(target_model,target_language_model,get_target_lm_head(target_model,target_language_model),9,False)
+     return eagle_model

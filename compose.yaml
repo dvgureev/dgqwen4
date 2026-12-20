@@ -1,0 +1,101 @@
+name: dgqwen4
+services:
+  qwen:
+    image: dgqwen4:sm89
+    build:
+      context: .
+      network: none
+    shm_size: "32gb"
+    stop_grace_period: 90s
+    ports:
+      - "127.0.0.1:${DGQ_PORT:-8000}:8080"
+    volumes:
+      - type: bind
+        source: ./data/model
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+      - triton:/root/.triton
+    secrets:
+      - api_key
+    environment:
+      - "VLLM_NO_USAGE_STATS=1"
+      - "PYTORCH_ALLOC_CONF=expandable_segments:True"
+      - "CUDA_DEVICE_ORDER=PCI_BUS_ID"
+      - "VLLM_USE_RUST_FRONTEND=1"
+      - "PYTHONPATH=/opt/dgqwen4:/model/extras/script_guard"
+      - "SCRIPT_GUARD_LATIN=4"
+      - "SCRIPT_GUARD_OTHER=4"
+      - "Q4_LT_PANEL=on"
+      - "Q4_TURN_SUFFIX=1"
+      - "Q4_TARGET_ROWS=5"
+      - "Q4_MAIL_ROWS=24"
+      - "Q4_FLEX=1"
+      - "HF_HUB_OFFLINE=1"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${DGQ_GPU0:-0}", "${DGQ_GPU1:-1}"]
+              capabilities: [gpu]
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        VLLM_API_KEY="$$(cat /run/secrets/api_key)"
+        test -n "$$VLLM_API_KEY"
+        export VLLM_API_KEY
+        exec vllm serve "$$@"
+      - dgqwen4
+    command:
+      - "/model"
+      - "--served-model-name"
+      - "${DGQ_MODEL:-qwen4}"
+      - "--trust-remote-code"
+      - "--logits-processors"
+      - "ru_guard:RuGuard"
+      - "--enable-prefix-caching"
+      - "--tensor-parallel-size"
+      - "2"
+      - "--max-model-len"
+      - "1048576"
+      - "--gpu-memory-utilization"
+      - "0.92"
+      - "--max-num-seqs"
+      - "20"
+      - "--max-num-batched-tokens"
+      - "8192"
+      - "--disable-flashinfer-autotune"
+      - "--kv-cache-dtype"
+      - "fp8"
+      - "--enable-auto-tool-choice"
+      - "--tool-call-parser"
+      - "qwen4"
+      - "--reasoning-parser"
+      - "qwen4"
+      - "--speculative-config"
+      - '{"method":"mtp","num_speculative_tokens":4,"index_share_for_mtp_iteration":true,"draft_sample_method":"probabilistic","draft_lm_head_quantization":"fp8","rejection_sample_method":"block","num_speculative_tokens_per_batch_size":[[1,1,4],[2,20,3]]}'
+      - "--port"
+      - "8080"
+      - "--host"
+      - "0.0.0.0"
+      - "--prefix-match-unit"
+      - "128"
+      - "--compilation-config"
+      - '{"prefill_cudagraph_capture_token_sizes":[1,2,4,5,8,10,16,20,24,32,40,48,56,64,72,80,88,96,100,104,112,120,128,136,144,152,160,168,176,184,192,200,208,224,240,256,288,320,352,384,416,448,480,512]}'
+      - "--prefix-cache-retention-interval"
+      - "2176"
+      - "--enable-mamba-shared-prefix-checkpoint"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/health', timeout=5).close()"]
+      start_period: 25m
+      interval: 10s
+      timeout: 8s
+      retries: 6
+volumes:
+  triton:
+secrets:
+  api_key:
+    file: ./.local/api_key

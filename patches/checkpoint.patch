@@ -1,0 +1,11 @@
+--- a/vllm/model_executor/layers/mamba/checkpoint.py
++++ b/vllm/model_executor/layers/mamba/checkpoint.py
+@@ -137,6 +137,8 @@
+             cache_hit_alignment_tokens=cache_hit_alignment_tokens,
+             num_hash_lookahead_tokens=self.vllm_config.num_hash_lookahead_tokens,
+         )
++        import q4_inline
++        q4_inline.override(self,seq_lens,query_lens,request_rows,checkpoint_cols,checkpoint_offsets)
+         if not any(checkpoint_offsets):
+             return None
+         checkpoint_offsets_tensor = async_tensor_h2d(

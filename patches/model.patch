@@ -1,0 +1,148 @@
+--- a/vllm/models/qwen4_exp/nvidia/model.py
++++ b/vllm/models/qwen4_exp/nvidia/model.py
+@@ -282,6 +282,24 @@
+         # MoE SP also enables HC SP, while HC SP can be enabled independently.
+         self.use_hc_sequence_parallel = is_hc_sequence_parallel_enabled(vllm_config)
+         self.layer_idx = extract_layer_index(prefix)
++
++        # Only the pinned checkpoint, adapter-free TP2 with no pipeline,
++        # deepstack, ubatching, or sequence parallelism. MTP starts at 40.
++        p = vllm_config.parallel_config
++        if (p.tensor_parallel_size != 2 or p.pipeline_parallel_size != 1 or p.use_sequence_parallel_moe
++                or p.data_parallel_size != 1 or p.use_ubatching or p.enable_expert_parallel
++                or self.use_hc_sequence_parallel or vllm_config.lora_config is not None
++                or config.hidden_size != 2048 or config.hc_count != 4
++                or config.num_hidden_layers != 40 or config.hc_lowrank != 256
++                or config.rms_norm_eps != 1.e-6 or list(config.ple_layer_ids) != [2]):
++            raise RuntimeError("TP-HC overlap configuration mismatch")
++        vision = getattr(vllm_config.model_config.hf_config, "vision_config", None)
++        if vision is not None and getattr(vision, "deepstack_visual_indexes", None):
++            raise RuntimeError("TP-HC overlap cannot defer deepstack reductions")
++        self.overlap_attn = 0 <= self.layer_idx < 40
++        # The PLE before layer index 1 and the final mixer need materialized sums.
++        self.overlap_mlp = 1 <= self.layer_idx < 39
++        self.overlap_prev = 2 <= self.layer_idx < 40
+         self.use_sequence_parallel = (
+             vllm_config.parallel_config.use_sequence_parallel_moe
+         )
+@@ -308,7 +326,7 @@
+                 vllm_config=vllm_config,
+                 prefix=f"{prefix}.linear_attn",
+                 gqa_interleaved_layout=False,
+-                reduce_results=not self.use_hc_sequence_parallel,
++                reduce_results=not self.overlap_attn,
+                 overlap_ba_proj=True,
+             )
+         elif layer_type in _QSA_LAYER_TYPES:
+@@ -320,7 +338,7 @@
+                     cache_config=vllm_config.cache_config,
+                     quant_config=quant_config,
+                     prefix=f"{prefix}.self_attn",
+-                    reduce_results=not self.use_hc_sequence_parallel,
++                    reduce_results=not self.overlap_attn,
+                 )
+             else:
+                 if topk_indices_buffer is None:
+@@ -332,7 +350,7 @@
+                     topk_indices_buffer=topk_indices_buffer,
+                     quant_config=quant_config,
+                     prefix=f"{prefix}.self_attn",
+-                    reduce_results=not self.use_hc_sequence_parallel,
++                    reduce_results=not self.overlap_attn,
+                 )
+         else:
+             raise ValueError(f"Invalid layer_type {layer_type}")
+@@ -344,8 +362,22 @@
+             self.mlp = Qwen4ExpSparseMoeBlock(
+                 vllm_config=vllm_config,
+                 prefix=f"{prefix}.mlp",
+-                reduce_results=not self.use_hc_sequence_parallel,
+-            )
++                reduce_results=not self.overlap_mlp,
++            )
++
++
++        if self.overlap_attn:
++            proj = self.linear_attn.out_proj if layer_type=="linear_attention" else self.self_attn.o_proj
++            if proj.reduce_results or proj.bias is not None:
++                raise RuntimeError("expected local bias-free attention output")
++            from sm89_out import register
++            register(proj,self.layer_idx,False)
++            from shared_branch import register as register_shared
++            register_shared(self.mlp,self.layer_idx,False,True)
++        if self.overlap_mlp and (not isinstance(self.mlp,Qwen4ExpSparseMoeBlock)
++                or self.mlp.replicate_shared_expert or self.mlp.defer_shared_add
++                or not self.mlp.experts.moe_config.skip_final_all_reduce):
++            raise RuntimeError("expected local expert output")
+
+         hc_config = HyperConnectionConfig(
+             hc_count=config.hc_count,
+@@ -377,6 +409,7 @@
+     ) -> tuple[torch.Tensor, BlockOutput, torch.Tensor]:
+         if prev_block_output is None:
+             assert prev_injection is None
++        q4_ahead = None
+         attn_hc = self.attn_hyper_connection
+         if self.ple is not None:
+             # PLE adds directly to the multi-stream state, so pending HC state
+@@ -398,8 +431,12 @@
+
+         # Fuse a pending combine with this HC module's mix when possible.
+         if prev_block_output is not None:
+-            hidden_states, block_input, injection = attn_hc.combine_and_mix(
+-                hidden_states, prev_block_output, prev_injection
++            from expert_overlap import consume
++            if self.layer_type == "linear_attention":
++                from projection_ahead import prepare
++                q4_ahead = prepare(self.linear_attn, prev_block_output, 'local')
++            hidden_states, block_input, injection = consume(
++                attn_hc, hidden_states, prev_block_output, prev_injection, self.overlap_prev, False, q4_ahead
+             )
+         else:
+             hidden_states, block_input, injection = attn_hc.mix(hidden_states)
+@@ -407,8 +444,13 @@
+         if self.use_hc_sequence_parallel:
+             # Positions retain the full token axis for both text and MRoPE inputs.
+             block_input = sp_all_gather(block_input)[: positions.shape[-1]]
++        required = self.overlap_attn
+         if self.layer_type == "linear_attention":
+-            attn_out = self.linear_attn(hidden_states=block_input)
++            if required:
++                from gdn_mirror import mirror
++                attn_out, required = mirror(self.linear_attn, block_input, self.layer_idx, False, True, q4_ahead)
++            else:
++                attn_out = self.linear_attn(hidden_states=block_input)
+         elif self.layer_type in _QSA_LAYER_TYPES:
+             attn_out = self.self_attn(
+                 hidden_states=block_input,
+@@ -420,8 +462,9 @@
+         mlp_hc = self.mlp_hyper_connection
+         if self.use_hc_sequence_parallel:
+             attn_out = sp_reduce_scatter(attn_out)
+-        hidden_states, block_input, injection = mlp_hc.combine_and_mix(
+-            hidden_states, attn_out, injection
++        from overlap import apply_tp
++        hidden_states, block_input, injection = apply_tp(
++            mlp_hc, hidden_states, attn_out, injection, required
+         )
+         if self.use_sequence_parallel:
+             # MoE consumes local tokens and returns complete local outputs.
+@@ -429,7 +472,8 @@
+         else:
+             if self.use_hc_sequence_parallel:
+                 block_input = sp_all_gather(block_input)[: positions.shape[-1]]
+-            mlp_out = self.mlp(block_input)
++            from expert_overlap import produce
++            mlp_out = produce(self.mlp, block_input, self.layer_idx, self.overlap_mlp)
+             if self.use_hc_sequence_parallel:
+                 assert isinstance(self.mlp, Qwen4ExpSparseMoeBlock)
+                 reduce_output = self.mlp.experts.moe_config.skip_final_all_reduce
+@@ -693,6 +737,8 @@
+             if deepstack_input_embeds is not None and layer_idx < len(
+                 deepstack_input_embeds
+             ):
++                if layer.overlap_mlp:
++                    raise RuntimeError("unexpected deepstack input")
+                 deepstack_embed = deepstack_input_embeds[
+                     f"deepstack_input_embeds_{layer_idx}"
+                 ]
