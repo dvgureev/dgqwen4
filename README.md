@@ -100,3 +100,12 @@ python3 -m benchmarks report --third-gpu
 Для фрагментов vLLM в патчах действует [Apache License 2.0](licenses/Apache-2.0.txt). Веса и базовый образ загружаются отдельно. В [NOTICE.md](NOTICE.md) указаны источники компонентов, изменения в vLLM и весах, а также условия поставщиков.
 
 В ускоренном образе копии лицензий MIT и Apache 2.0, `NOTICE.md` и оба файла `*.lock.json` находятся в `/usr/local/share/doc/dgqwen4/`.
+
+## Об автора
+
+Гуреев Дмитрий Владимирович, эксперт, преподаватель МШУ Сколково, директор [Gureev.PRO](https://gureev.pro).
+Автор книг:
+
+- [Digital Thinking](https://www.amazon.com/Digital-Thinking-Intelligence-Artifacts-Capturing-ebook/dp/B0HG664177/)
+- [Цифровое мышление в бизнесе](https://docs.mlhub.ru/public/5de0196f-2c82-418a-9da5-91a2f923ff16)
+- [Цифровое знание в бизнесе](https://docs.mlhub.ru/public/75b89ce0-c296-4049-ad57-2aa461cfda26)
